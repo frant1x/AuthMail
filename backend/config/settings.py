@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 # Load environment variables from .env file
-load_dotenv(load_dotenv(BASE_DIR / ".env"))
+load_dotenv(BASE_DIR / ".env")
 
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.getenv("SECRET_KEY")
@@ -24,10 +24,11 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "authentication",
 ]
 
 # Custom user model
-# AUTH_USER_MODEL = "users.User"
+AUTH_USER_MODEL = "authentication.User"
 
 # Middleware
 MIDDLEWARE = [
