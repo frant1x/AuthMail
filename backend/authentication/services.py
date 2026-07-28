@@ -1,20 +1,16 @@
-import time
-from django.core.mail import send_mail
-from django.conf import settings
+import logging
 from .models import User
+from .tasks import send_email_task
+
+logger = logging.getLogger(__name__)
 
 
 def register_user(email, password):
     user = User.objects.create_user(email=email, password=password)
 
-    time.sleep(2)
-
-    send_mail(
-        subject="Welcome to AuthMail!",
-        message=f"Hello {user.email}, your account has been created!",
-        from_email=settings.DEFAULT_FROM_EMAIL,
-        recipient_list=[user.email],
-        fail_silently=False,
-    )
+    try:
+        send_email_task.delay(user.id)
+    except Exception as e:
+        logger.error(f"Failed to push task to Redis for user {user.id}: {e}")
 
     return user
