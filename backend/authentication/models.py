@@ -34,3 +34,25 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     def __str__(self):
         return f"{self.email}"
+
+
+class OutboxMessage(models.Model):
+    class EventType(models.TextChoices):
+        SEND_WELCOME_EMAIL = "SEND_WELCOME_EMAIL", "Send Welcome Email"
+
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "Pending"
+        PROCESSING = "PROCESSING", "Processing"
+        SENT = "SENT", "Sent"
+        FAILED = "FAILED", "Failed"
+
+    event_type = models.CharField(max_length=50, choices=EventType.choices)
+    payload = models.JSONField()
+    status = models.CharField(
+        max_length=20, choices=Status.choices, default=Status.PENDING
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.event_type} - {self.status} (ID: {self.id})"

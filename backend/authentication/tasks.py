@@ -3,26 +3,42 @@ import logging
 from celery import shared_task
 from django.core.mail import send_mail
 from django.conf import settings
-from .models import User
+from .models import OutboxMessage
 
 logger = logging.getLogger(__name__)
 
 
 @shared_task
-def send_email_task(user_id):
-    try:
-        user = User.objects.get(id=user_id)
-    except User.DoesNotExist:
-        logger.error(f"Cannot send email: User with id {user_id} does not exist.")
-        return
+def process_outbox_messages():
+    pending_messages = OutboxMessage.objects.filter(status=OutboxMessage.Status.PENDING)
 
-    time.sleep(10)
+    if not pending_messages.exists():
+        return "No pending messages in Outbox."
 
-    send_mail(
-        subject="Welcome to AuthMail!",
-        message=f"Hello {user.email}, your account was created!",
-        from_email=settings.DEFAULT_FROM_EMAIL,
-        recipient_list=[user.email],
-        fail_silently=False,
-    )
-    logger.info(f"Email successfully sent to {user.email}")
+    for msg in pending_messages:
+        msg.status = OutboxMessage.Status.PROCESSING
+        msg.save()
+
+        try:
+            payload = msg.payload
+
+            time.sleep(10)
+
+            send_mail(
+                subject="Welcome to AuthMail!",
+                message=f"Hello {payload["email"]}, your account was created!",
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=[payload["email"]],
+                fail_silently=False,
+            )
+
+            msg.status = OutboxMessage.Status.SENT
+            msg.save()
+            logger.info(f"Successfully processed Outbox Message ID: {msg.id}")
+
+        except Exception as e:
+            logger.error(f"Failed to process Outbox Message ID {msg.id}: {e}")
+            msg.status = OutboxMessage.Status.FAILED
+            msg.save()
+
+    return f"Processed {pending_messages.count()} outbox messages."
