@@ -1,5 +1,8 @@
 import time
 import logging
+from datetime import timedelta
+from django.utils import timezone
+from django.db.models import Q
 from celery import shared_task
 from django.core.mail import send_mail
 from django.conf import settings
@@ -10,7 +13,12 @@ logger = logging.getLogger(__name__)
 
 @shared_task
 def process_outbox_messages():
-    pending_messages = OutboxMessage.objects.filter(status=OutboxMessage.Status.PENDING)
+    stuck_threshold = timezone.now() - timedelta(minutes=1)
+
+    pending_messages = OutboxMessage.objects.filter(
+        Q(status=OutboxMessage.Status.PENDING)
+        | Q(status=OutboxMessage.Status.PROCESSING, updated_at__lt=stuck_threshold)
+    )
 
     if not pending_messages.exists():
         return "No pending messages in Outbox."
